@@ -1,0 +1,12 @@
+{
+  "firestore": {
+    "rules": "firestore/firestore.rules"
+  },
+  "functions": [
+    {
+      "source": "CloudFunctions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "lib"]
+    }
+  ]
+}

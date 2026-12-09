@@ -1,0 +1,149 @@
+name: ScreenPact
+options:
+  bundleIdPrefix: com.prakrittech.screenpact
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.0.0
+
+targets:
+  ScreenPact:
+    type: application
+    platform: iOS
+    sources:
+      - path: ScreenPact/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prakrittech.screenpact
+    info:
+      path: ScreenPact/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ScreenPact
+        UILaunchScreen: {}
+        UIBackgroundModes:
+          - remote-notification
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.prakrittech.screenpact.sync
+    entitlements:
+      path: ScreenPact/Resources/ScreenPact.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.developer.applesignin:
+          - Default
+        aps-environment: development
+        com.apple.security.application-groups:
+          - group.com.prakrittech.screenpact
+    dependencies:
+      - target: DeviceActivityMonitorExtension
+        embed: true
+      - target: ShieldConfigurationExtension
+        embed: true
+      - target: ShieldActionExtension
+        embed: true
+      - target: DeviceActivityReportExtension
+        embed: true
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseMessaging
+
+  DeviceActivityMonitorExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DeviceActivityMonitorExtension/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prakrittech.screenpact.DeviceActivityMonitor
+    info:
+      path: DeviceActivityMonitorExtension/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: DeviceActivityMonitor
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).DeviceActivityMonitorExtension
+    entitlements:
+      path: DeviceActivityMonitorExtension/Resources/DeviceActivityMonitorExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.prakrittech.screenpact
+
+  ShieldConfigurationExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShieldConfigurationExtension/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prakrittech.screenpact.ShieldConfiguration
+    info:
+      path: ShieldConfigurationExtension/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ShieldConfiguration
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
+    entitlements:
+      path: ShieldConfigurationExtension/Resources/ShieldConfigurationExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.prakrittech.screenpact
+
+  ShieldActionExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShieldActionExtension/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prakrittech.screenpact.ShieldAction
+    info:
+      path: ShieldActionExtension/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ShieldAction
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-action-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldActionExtension
+    entitlements:
+      path: ShieldActionExtension/Resources/ShieldActionExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.prakrittech.screenpact
+
+  DeviceActivityReportExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DeviceActivityReportExtension/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prakrittech.screenpact.DeviceActivityReport
+    info:
+      path: DeviceActivityReportExtension/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: DeviceActivityReport
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.report-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ReportExtension
+    entitlements:
+      path: DeviceActivityReportExtension/Resources/DeviceActivityReportExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.prakrittech.screenpact
