@@ -1,0 +1,106 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isMe(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function friendshipId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function friendship(a, b) {
+      return get(/databases/$(database)/documents/friendships/$(friendshipId(a, b))).data;
+    }
+
+    function isAcceptedFriend(uid, otherUid) {
+      let f = friendship(uid, otherUid);
+      return f != null && f.status == 'accepted';
+    }
+
+    function permissionLevel(ownerUid, granteeUid) {
+      let id = friendshipId(ownerUid, granteeUid);
+      let doc = get(/databases/$(database)/documents/friendships/$(id)/permissions/$(granteeUid));
+      return doc != null && doc.data != null ? doc.data.level : 'view';
+    }
+
+    // users/{uid}
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow write: if isMe(uid);
+    }
+
+    // usernames/{username} -> { uid } — reserved transactionally alongside users/{uid}
+    match /usernames/{username} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // friendships/{sortedPair}
+    match /friendships/{friendshipId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.uids;
+      allow create: if isSignedIn()
+        && request.auth.uid in request.resource.data.uids
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedBy == request.auth.uid;
+      // Only the non-requester can accept; either side can delete (decline/unfriend).
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.uids
+        && resource.data.requestedBy != request.auth.uid
+        && request.resource.data.status == 'accepted';
+      allow delete: if isSignedIn() && request.auth.uid in resource.data.uids;
+
+      // permissions/{granteeUid} — "what granteeUid may do to the OTHER person in the friendship"
+      // Only the other person (the owner being granted-against) may set it.
+      match /permissions/{granteeUid} {
+        allow read: if isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/friendships/$(friendshipId)).data.uids;
+        allow write: if isSignedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/friendships/$(friendshipId)).data.uids
+          && request.auth.uid != granteeUid;
+      }
+    }
+
+    // groups/{uid}/items/{groupId} — metadata only, never tokens
+    match /groups/{uid}/items/{groupId} {
+      allow read: if isMe(uid) || isAcceptedFriend(uid, request.auth.uid);
+      allow write: if isMe(uid)
+        || (isAcceptedFriend(uid, request.auth.uid) && permissionLevel(uid, request.auth.uid) == 'set');
+    }
+
+    // progress/{uid}/daily/{date} — written by the owner's device only (coarse steps)
+    match /progress/{uid}/daily/{date} {
+      allow read: if isMe(uid) || isAcceptedFriend(uid, request.auth.uid);
+      allow write: if isMe(uid);
+    }
+
+    // limitProposals/{uid}/items/{id} — a friend with "suggest" proposes, owner approves/rejects
+    match /limitProposals/{uid}/items/{proposalId} {
+      allow read: if isMe(uid) || request.auth.uid == resource.data.fromUid;
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && isAcceptedFriend(uid, request.auth.uid)
+        && permissionLevel(uid, request.auth.uid) == 'suggest';
+      allow update: if isMe(uid) && request.resource.data.status in ['approved', 'rejected'];
+      allow delete: if false;
+    }
+
+    // unlockRequests/{fromUid}/requests/{id} — fromUid is whoever is blocked and asking
+    match /unlockRequests/{fromUid}/requests/{requestId} {
+      allow read: if isMe(fromUid) || request.auth.uid == resource.data.toFriendUid;
+      allow create: if isMe(fromUid)
+        && request.resource.data.fromUid == fromUid
+        && isAcceptedFriend(fromUid, request.resource.data.toFriendUid);
+      // The addressed friend resolves it (pending -> approved/denied); the requester marks it granted.
+      allow update: if (request.auth.uid == resource.data.toFriendUid && request.resource.data.status in ['approved', 'denied'])
+        || (isMe(fromUid) && resource.data.status == 'approved' && request.resource.data.status == 'granted');
+      allow delete: if false;
+    }
+  }
+}
